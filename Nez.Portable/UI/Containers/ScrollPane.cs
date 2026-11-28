@@ -236,7 +236,7 @@ namespace Nez.UI
 			}
 
 			// the bounds of the scrollable area for the widget.
-			_widgetAreaBounds = RectangleExt.FromFloats(bgLeftWidth, bgBottomHeight, _areaWidth, _areaHeight);
+			_widgetAreaBounds = RectangleExt.FromFloats(bgLeftWidth, bgTopHeight, _areaWidth, _areaHeight);
 
 			if (fade)
 			{
@@ -257,8 +257,8 @@ namespace Nez.UI
 				}
 				else
 				{
-					// Offset widget area y for horizontal scrollbar at bottom.
-					if (_scrollX && _hScrollOnBottom) _widgetAreaBounds.Y += (int)scrollbarHeight;
+					// Offset widget area y for horizontal scrollbar at top.
+					if (_scrollX && !_hScrollOnBottom) _widgetAreaBounds.Y += (int)scrollbarHeight;
 
 					// Offset widget area x for vertical scrollbar at left.
 					if (_scrollY && !_vScrollOnRight) _widgetAreaBounds.X += (int)scrollbarWidth;
@@ -289,14 +289,12 @@ namespace Nez.UI
 			{
 				if (hScrollKnob != null)
 				{
-					var hScrollHeight = _style.HScroll != null ? _style.HScroll.MinHeight : hScrollKnob.MinHeight;
-
 					// The corner gap where the two scroll bars intersect might have to flip from right to left.
-					var boundsX = _vScrollOnRight ? bgLeftWidth : bgLeftWidth + scrollbarWidth;
+					var boundsX = _scrollY && !_vScrollOnRight ? bgLeftWidth + scrollbarWidth : bgLeftWidth;
 
 					// Scrollbar on the top or bottom.
-					var boundsY = _hScrollOnBottom ? bgBottomHeight : height - bgTopHeight - hScrollHeight;
-					_hScrollBounds = RectangleExt.FromFloats(boundsX, boundsY, _areaWidth, hScrollHeight);
+					var boundsY = _hScrollOnBottom ? height - bgBottomHeight - scrollbarHeight : bgTopHeight;
+					_hScrollBounds = RectangleExt.FromFloats(boundsX, boundsY, _areaWidth, scrollbarHeight);
 					if (_variableSizeKnobs)
 						_hKnobBounds.Width = (int)Math.Max(hScrollKnob.MinWidth,
 							(int)(_hScrollBounds.Width * _areaWidth / widgetWidth));
@@ -307,7 +305,7 @@ namespace Nez.UI
 
 					_hKnobBounds.X = _hScrollBounds.X +
 									 (int)((_hScrollBounds.Width - _hKnobBounds.Width) * GetScrollPercentX());
-					_hKnobBounds.Y = _hScrollBounds.Y;
+					_hKnobBounds.Y = (int)(_hScrollOnBottom ? height - bgBottomHeight - hScrollKnob.MinHeight : bgTopHeight);
 				}
 				else
 				{
@@ -323,11 +321,8 @@ namespace Nez.UI
 					var vScrollWidth = _style.VScroll != null ? _style.VScroll.MinWidth : vScrollKnob.MinWidth;
 
 					// the small gap where the two scroll bars intersect might have to flip from bottom to top
-					float boundsX, boundsY;
-					if (_hScrollOnBottom)
-						boundsY = height - bgTopHeight - _areaHeight;
-					else
-						boundsY = bgBottomHeight;
+					float boundsX;
+					var boundsY = _scrollX && !_hScrollOnBottom ? bgTopHeight + scrollbarHeight : bgTopHeight;
 
 					// bar on the left or right
 					if (_vScrollOnRight)
@@ -930,6 +925,7 @@ namespace Nez.UI
 		{
 			_hScrollOnBottom = bottom;
 			_vScrollOnRight = right;
+			Invalidate();
 			return this;
 		}
 
@@ -1245,21 +1241,8 @@ namespace Nez.UI
 
 			if (!_fadeScrollBars && _scrollbarsOnTop)
 			{
-				if (_scrollX && _hScrollOnBottom)
-				{
-					var scrollbarHeight = 0f;
-					if (_style.HScrollKnob != null) scrollbarHeight = _style.HScrollKnob.MinHeight;
-					if (_style.HScroll != null) scrollbarHeight = Math.Max(scrollbarHeight, _style.HScroll.MinHeight);
-					eleY += scrollbarHeight;
-				}
-
-				if (_scrollY && !_vScrollOnRight)
-				{
-					var scrollbarWidth = 0f;
-					if (_style.HScrollKnob != null) scrollbarWidth = _style.HScrollKnob.MinWidth;
-					if (_style.HScroll != null) scrollbarWidth = Math.Max(scrollbarWidth, _style.HScroll.MinWidth);
-					eleX += scrollbarWidth;
-				}
+				if (!_hScrollOnBottom) eleY += GetScrollBarHeight();
+				if (!_vScrollOnRight) eleX += GetScrollBarWidth();
 			}
 
 			_widget.SetPosition(eleX, eleY);
@@ -1298,8 +1281,8 @@ namespace Nez.UI
 			if (_scrollX && _scrollY)
 			{
 				if (_style.Corner != null)
-					_style.Corner.Draw(batcher, _hScrollBounds.X + _hScrollBounds.Width, _hScrollBounds.Y,
-						_vScrollBounds.Width, _vScrollBounds.Y, color);
+					_style.Corner.Draw(batcher, _vScrollBounds.X, _hScrollBounds.Y,
+						_vScrollBounds.Width, _hScrollBounds.Height, color);
 			}
 
 			if (_scrollX)
